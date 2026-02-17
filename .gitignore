@@ -1,0 +1,12 @@
+# Claude agents (private)
+.claude/agents/
+
+# macOS
+.DS_Store
+
+# Editor
+.vscode/
+.cursor/
+
+# Temp
+*.log

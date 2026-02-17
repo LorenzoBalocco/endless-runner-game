@@ -1,0 +1,352 @@
+/* ────────────────────────────────────────────────────────────
+   style.css
+   Stili dell'interfaccia del gioco.
+   Il gioco gira su un canvas 480×720 px fissi internamente,
+   ma viene scalato con CSS per adattarsi a qualsiasi schermo.
+   ──────────────────────────────────────────────────────────── */
+
+/*
+  RESET BASE — perché azzerare margin, padding e box-sizing.
+
+  I browser applicano stili predefiniti agli elementi HTML (es: margini
+  attorno al body, padding attorno agli elenchi puntati). Questi valori
+  predefiniti variano leggermente tra Chrome, Firefox e Safari, causando
+  piccole differenze di layout difficili da debuggare.
+
+  Azzerando margin e padding su tutti gli elementi con il selettore *
+  (che significa "tutti gli elementi"), partiamo da una base pulita e
+  prevedibile, uguale su ogni browser.
+
+  Il selettore *::before e *::after include anche gli pseudo-elementi:
+  sono elementi "virtuali" che CSS può inserire prima e dopo un elemento
+  reale (es: usati per decorazioni). Azzerare anche loro garantisce
+  coerenza completa.
+
+  box-sizing: border-box — questa è una delle proprietà CSS più importanti
+  da capire. Di default, i browser usano "content-box": se dici che un
+  elemento è largo 200px, quella misura si riferisce solo al contenuto.
+  Bordi e padding vengono AGGIUNTI, facendo sforare l'elemento.
+
+  Analogia concreta: immagina di ordinare una scatola da 200cm.
+    - content-box: la scatola interna è 200cm, ma con le pareti (bordi)
+      e il materiale di imballaggio (padding) arriva a 220cm. Sfonda lo spazio.
+    - border-box: la scatola TOTALE è 200cm, pareti e imballo inclusi.
+      Rimane esattamente nel suo spazio assegnato.
+
+  Con border-box, i calcoli di layout diventano molto più intuitivi.
+*/
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/*
+  Sfondo pagina — nero profondo come il cielo del gioco.
+
+  width: 100% e height: 100% fanno sì che html e body occupino
+  l'intera finestra del browser, senza spazi bianchi ai lati o in basso.
+  Questo è necessario perché di default html e body sono alti solo
+  quanto il loro contenuto — se il contenuto è poco, la pagina sarebbe
+  corta e lo sfondo non coprirebbe tutta la finestra.
+
+  overflow: hidden nasconde le barre di scorrimento. Il gioco è pensato
+  per stare interamente nella viewport, senza scroll.
+*/
+html, body {
+  width: 100%;
+  height: 100%;
+  background-color: #07071a;
+  overflow: hidden;       /* niente scrollbar */
+  font-family: Arial, sans-serif;
+}
+
+/*
+  #game-wrapper — il contenitore che centra tutto a schermo.
+
+  display: flex attiva Flexbox, un sistema di layout CSS che distribuisce
+  gli elementi figli in modo flessibile. Di default, Flexbox mette gli
+  elementi in fila orizzontale, ma con flex-direction: column li
+  impila verticalmente (come una colonna).
+
+  align-items: center → centra gli elementi figli sull'asse trasversale.
+    Con flex-direction:column, l'asse trasversale è quello orizzontale.
+    Quindi "centra orizzontalmente".
+
+  justify-content: center → centra gli elementi sull'asse principale.
+    Con flex-direction:column, l'asse principale è quello verticale.
+    Quindi "centra verticalmente".
+
+  Insieme, i due producono il classico "centra al centro dello schermo".
+  Senza width:100% e height:100% non funzionerebbe perché il wrapper
+  non saprebbe quanto spazio ha a disposizione per centrare.
+*/
+#game-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  gap: 0;
+}
+
+/*
+  #canvas-container — contenitore canvas + pulsante start sovrapposto.
+
+  position: relative è la chiave di tutto questo blocco. In CSS, un elemento
+  con "position: absolute" si posiziona rispetto al suo antenato più vicino
+  che abbia una position diversa da "static" (il valore predefinito).
+
+  Impostando position: relative su questo contenitore, diciamo al browser:
+  "quando un figlio usa position:absolute, prendi le misure da qui, non
+  dalla pagina intera". Il pulsante #start-btn ha position:absolute,
+  quindi si posizionerà rispetto a questo div — che è esattamente
+  quello che vogliamo: il bottone fluttua sopra il canvas, non sopra
+  la pagina intera.
+
+  Questo pattern "contenitore con position:relative + figlio con
+  position:absolute" è uno dei pattern più usati in CSS per sovrapporre
+  elementi. Pensalo come: il contenitore è il "palazzo di riferimento",
+  il figlio assoluto è l'inquilino che sceglie il suo appartamento
+  basandosi sulle coordinate di QUEL palazzo specifico.
+
+  max-height: 100dvh → dvh sta per "dynamic viewport height", l'altezza
+  visibile reale della finestra (su mobile esclude la barra indirizzi).
+  Impedisce al canvas di essere più alto della schermata visibile.
+
+  aspect-ratio: 2/3 → mantiene il rapporto larghezza:altezza del gioco
+  (480px x 720px = 2:3). Quando il canvas si riduce per schermi piccoli,
+  mantiene sempre le proporzioni corrette senza distorcere il gioco.
+*/
+#canvas-container {
+  position: relative;
+  display: flex;
+  max-height: 100dvh;
+  max-width: 100%;
+  aspect-ratio: 2 / 3;
+}
+
+/* Il canvas del gioco */
+#gameCanvas {
+  /*
+    La dimensione reale del canvas (480×720) è impostata in JS.
+    Qui usiamo CSS per scalarlo: max-height ereditata dal container.
+    aspect-ratio mantiene le proporzioni 2:3.
+  */
+  display: block;
+  width: 100%;
+  height: 100%;
+
+  /*
+    display: block rimuove un piccolo spazio che i browser aggiungono
+    sotto agli elementi "inline" (come img e canvas per default).
+    Questo spazio deriva dall'allineamento testuale (il canvas si comporta
+    come una lettera, con spazio per le discendenti come "g" e "y").
+    Con display:block, il canvas si comporta come un div — nessuno spazio
+    parassitico in basso.
+
+    Nessun anti-aliasing aggiuntivo dal CSS — il rendering è gestito dal canvas.
+  */
+  image-rendering: crisp-edges;
+
+  /* Bordo luminoso per il "frame" del gioco, stile neon */
+  border: 2px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+
+  /*
+    box-shadow con valori multipli: come si costruisce un effetto glow neon.
+
+    La sintassi di box-shadow è:
+      offset-x  offset-y  blur-radius  spread-radius  colore
+
+      - offset-x: quanto sposta l'ombra orizzontalmente (positivo = destra)
+      - offset-y: quanto sposta l'ombra verticalmente (positivo = basso)
+      - blur-radius: quanto sfuma l'ombra. 0 = bordo netto, 30px = molto morbida
+      - spread-radius: quanto si espande o restringe l'ombra oltre la forma
+      - colore: colore dell'ombra, spesso con trasparenza rgba()
+
+    Con offset-x:0 e offset-y:0, l'ombra non si sposta in nessuna direzione
+    ma rimane centrata attorno all'elemento. Con un blur-radius grande,
+    questo crea un alone luminoso tutto intorno — l'effetto "glow neon".
+
+    Le tre righe creano tre livelli di glow sovrapposti, dal più interno
+    (leggero, molto vicino al bordo) al più esterno (ampio, quasi invisibile),
+    simulando il modo in cui la luce reale si diffonde.
+  */
+  box-shadow:
+    0 0 0 1px rgba(0, 180, 216, 0.15),
+    0 0 30px rgba(0, 100, 200, 0.20),
+    0 0 60px rgba(0, 50, 150, 0.10);
+}
+
+/*
+  #start-btn — pulsante PLAY/RESTART sovrapposto al canvas.
+
+  position: absolute → toglie il pulsante dal flusso normale del documento
+  e lo posiziona in modo preciso rispetto al padre (#canvas-container,
+  che ha position:relative). Il canvas sotto non viene spostato.
+
+  left: 50% → posiziona il bordo SINISTRO del pulsante al 50% della
+  larghezza del contenitore padre. Se il padre è largo 400px, il bordo
+  sinistro del pulsante sarà a 200px. Ma il pulsante partirebbe da 200px
+  e andrebbe a destra — non sarebbe centrato, sarebbe nella metà destra.
+
+  transform: translateX(-50%) → sposta il pulsante a sinistra della metà
+  della PROPRIA larghezza. Se il pulsante è largo 160px, lo sposta di -80px.
+  Combinato con left:50%, il risultato è che il centro del pulsante cade
+  esattamente al 50% del contenitore.
+
+  Analogia: immagina di dover appendere un quadro al centro di una parete.
+  Misuri la parete (200cm) e segni il punto centrale (100cm). Ma se
+  appendi il chiodo a 100cm, il bordo sinistro del quadro è lì, non il
+  centro. Devi spostare il quadro a sinistra della metà della sua larghezza
+  (es: -30cm se è largo 60cm). left:50% + translateX(-50%) è esattamente
+  questo procedimento, automatico.
+
+  bottom: 22% → posiziona il pulsante al 22% dal basso del contenitore,
+  cioè nella zona inferiore del canvas dove è visibile sopra il gioco.
+*/
+#start-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 22%;
+  transform: translateX(-50%);
+
+  padding: 14px 52px;
+  white-space: nowrap;
+
+  /*
+    linear-gradient → sfumatura lineare di colore come sfondo.
+
+    La sintassi è: linear-gradient(direzione, colore-inizio, colore-fine).
+    "135deg" è la direzione in gradi: 0deg va dall'alto in basso,
+    90deg da sinistra a destra, 135deg va dall'angolo in alto a sinistra
+    verso l'angolo in basso a destra (in diagonale).
+
+    Il risultato è un pulsante che passa da un rosa-rosso (#e94560) in
+    alto a sinistra a un rosso più scuro (#c73652) in basso a destra,
+    dando profondità e un aspetto più "vivace" rispetto a un colore piatto.
+  */
+  background: linear-gradient(135deg, #e94560, #c73652);
+  border: 2px solid rgba(255, 100, 120, 0.6);
+  border-radius: 12px;
+  color: #ffffff;
+  font: bold 22px 'Arial Black', Arial, sans-serif;
+
+  /*
+    letter-spacing → spazio extra tra ogni lettera del testo.
+
+    3px di spaziatura fa sembrare la parola "PLAY" più larga e ariosa.
+    Questo stile è tipico dei giochi e degli headings: rende il testo
+    più imponente e "display", meno da testo di corpo. Confronta:
+      - senza: PLAY (lettere attaccate, aspetto normale)
+      - con:   P L A Y (lettere distanziate, aspetto titolato)
+  */
+  letter-spacing: 3px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+
+  /*
+    box-shadow con valori multipli — due effetti sovrapposti:
+
+    Prima riga: 0 0 18px rgba(233,69,96, 0.55)
+      Glow rosso-rosa attorno al pulsante (offset 0,0 = centrato, blur 18px).
+      Simula una luce colorata che emana dal pulsante.
+
+    Seconda riga: 0 4px 16px rgba(0,0,0, 0.5)
+      Ombra scura classica, spostata di 4px in basso (offset-y:4px).
+      Dà l'impressione che il pulsante sia sollevato dalla superficie.
+
+    La combinazione tra glow colorato e ombra scura crea un effetto
+    di pulsante luminoso che "galleggia" sopra il canvas.
+  */
+  box-shadow:
+    0 0 18px rgba(233, 69, 96, 0.55),
+    0 4px 16px rgba(0, 0, 0, 0.5);
+
+  /*
+    transition → rende fluide le variazioni di stile allo hover/active.
+
+    Senza transition, quando il mouse passa sopra il pulsante, il cambio
+    di colore e posizione avviene istantaneamente — sembra meccanico e brusco.
+
+    "transition: all 0.18s ease" dice al browser:
+      - "all" → applica la transizione a TUTTE le proprietà che cambiano
+      - "0.18s" → la transizione dura 0.18 secondi (180 millisecondi)
+      - "ease" → inizia lentamente, accelera al centro, rallenta di nuovo
+                 alla fine. È la curva di animazione più naturale.
+
+    Il risultato è che il pulsante "scivola" verso lo stato hover
+    invece di saltarci sopra bruscamente.
+  */
+  transition: all 0.18s ease;
+}
+
+/*
+  :hover — cosa succede quando il mouse passa sopra il pulsante.
+
+  background più chiaro: il gradiente diventa più luminoso (#ff5577 invece
+  di #e94560), comunicando all'utente che il pulsante è interattivo.
+
+  box-shadow più grande: il glow si espande (28px invece di 18px) e
+  diventa più intenso (0.85 invece di 0.55), come se il pulsante
+  "si accendesse" al passaggio del mouse.
+
+  transform: translateX(-50%) translateY(-2px) scale(1.04):
+    - translateX(-50%) deve restare: senza, il pulsante perderebbe il
+      suo centraggio orizzontale (override del transform precedente).
+    - translateY(-2px): sposta il pulsante 2px verso l'alto. Combinato con
+      l'ombra più grande in basso, crea l'illusione che il pulsante "salti"
+      fisicamente verso l'utente, come un tasto meccanico non ancora premuto.
+    - scale(1.04): ingrandisce leggermente il pulsante del 4%, rafforzando
+      la sensazione di "avvicinamento" all'utente.
+
+  Questi tre micro-effetti insieme simulano un pulsante fisico che si
+  solleva quando ci avviciniamo la mano.
+*/
+#start-btn:hover {
+  background: linear-gradient(135deg, #ff5577, #e94560);
+  box-shadow:
+    0 0 28px rgba(233, 69, 96, 0.85),
+    0 6px 20px rgba(0, 0, 0, 0.6);
+  transform: translateX(-50%) translateY(-2px) scale(1.04);
+}
+
+/*
+  :active — cosa succede durante il click (tasto premuto ma non rilasciato).
+
+  scale(0.98) rimpicciolisce leggermente il pulsante del 2%.
+  translateY(0) riporta il pulsante alla posizione originale (non sollevato).
+
+  L'effetto combinato simula la pressione fisica di un tasto: prima il
+  tasto era sollevato (hover), ora viene premuto verso il basso (active).
+  Questo feedback visivo istantaneo conferma all'utente che ha cliccato.
+  Senza di esso, il click sembrerebbe meno "reale".
+*/
+#start-btn:active {
+  transform: translateX(-50%) translateY(0) scale(0.98);
+}
+
+/*
+  .hidden — classe utility per nascondere elementi via JavaScript.
+
+  Game.js aggiunge o rimuove la classe "hidden" dal pulsante per
+  mostrarlo o nasconderlo (es: nasconderlo quando il gioco inizia,
+  mostrarlo quando il giocatore muore).
+
+  display: none rimuove completamente l'elemento dal layout: non occupa
+  spazio, non è visibile, non è cliccabile. È il modo più radicale
+  di nascondere un elemento, e qui è quello corretto perché non vogliamo
+  che il pulsante interferisca con il gioco quando è nascosto.
+
+  Nota: in alternativa esistono visibility:hidden (nasconde ma occupa
+  spazio) e opacity:0 (invisibile ma cliccabile). Per un pulsante
+  sovrapposto al canvas, solo display:none garantisce che non "intercetti"
+  i click durante il gioco.
+*/
+#start-btn.hidden {
+  display: none;
+}

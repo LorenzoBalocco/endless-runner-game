@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+
+  <!--
+    META VIEWPORT — fondamentale per i dispositivi mobili.
+
+    Senza questo tag, il browser di uno smartphone comporterebbe come se stesse
+    visualizzando una pagina pensata per un monitor desktop largo 980px:
+    rimpicciolirebbe tutto finché non entra nello schermo, rendendo il testo
+    minuscolo e il gioco invisibile.
+
+    Con questo tag diciamo invece al browser:
+      - "width=device-width" → considera la larghezza reale del dispositivo,
+        non quella virtuale desktop. Un iPhone ha circa 390px di larghezza reale,
+        non 980px.
+      - "initial-scale=1.0" → non applicare nessuno zoom iniziale. La pagina
+        deve apparire 1:1 rispetto alla larghezza del dispositivo.
+
+    Pensala così: è come dare al browser un righello calibrato sul dispositivo
+    reale, invece di uno scalato per un monitor grande.
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Endless Runner</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!--
+    #game-wrapper — il contenitore esterno che avvolge tutto il gioco.
+
+    Questo div non è visibile di per sé, ma svolge un ruolo essenziale
+    di layout: grazie al CSS (display:flex, align-items:center,
+    justify-content:center) fa sì che il gioco sia sempre centrato
+    sia orizzontalmente che verticalmente nella pagina, su qualsiasi
+    dimensione di schermo.
+
+    Senza questo wrapper, il canvas e i controlli touch si
+    posizionerebbero nell'angolo in alto a sinistra della pagina.
+  -->
+  <div id="game-wrapper">
+
+    <!--
+      #canvas-container — il contenitore diretto del canvas e del pulsante PLAY.
+
+      Ci si potrebbe chiedere: perché non mettere il canvas da solo, senza
+      questo div intermedio? La risposta è il pulsante "PLAY".
+
+      Il pulsante deve apparire sovrapposto al canvas (al centro in basso),
+      come se galleggiasse sopra il gioco. Per farlo, in CSS usiamo
+      "position: absolute" sul pulsante. Un elemento con "position: absolute"
+      si posiziona rispetto al primo antenato con "position: relative".
+
+      Questo div ha appunto "position: relative" nel CSS: diventa quindi il
+      "punto di riferimento" per il pulsante. Senza di lui, il pulsante si
+      posizionerebbe rispetto all'intera pagina, e potrebbe finire in posti
+      imprevisti a seconda del layout.
+
+      In sintesi: canvas-container è il "palcoscenico" su cui il pulsante
+      sa dove stare.
+    -->
+    <div id="canvas-container">
+
+      <!--
+        Il canvas — la "lavagna" su cui il gioco viene disegnato.
+
+        Il tag <canvas> crea una superficie di disegno vuota. Di per sé
+        non mostra nulla: è il codice JavaScript che ci disegna sopra
+        fotogramma per fotogramma (circa 60 volte al secondo).
+
+        Nota importante sulle dimensioni: qui nel HTML non impostiamo
+        width e height. Queste vengono impostate via JavaScript in game.js.
+        Il motivo è che le dimensioni del canvas influenzano la risoluzione
+        interna del disegno (quanti pixel reali usa la lavagna), non solo
+        la sua visualizzazione. Cambiarle da JS permette di farlo in modo
+        programmato, per esempio considerando il pixel ratio del dispositivo.
+
+        Analogia concreta: il canvas è come una lavagna fisica.
+          - Le dimensioni fisiche della lavagna (quanto spazio ha per
+            contenere il disegno) le decide il codice JavaScript: 480×720px.
+          - Quanto spazio occupa quella lavagna nella stanza (la pagina)
+            lo decide il CSS: si adatta all'altezza disponibile mantenendo
+            le proporzioni.
+        Se confondessi le due cose, otterresti un disegno sfocato (CSS che
+        allarga una lavagna troppo piccola) o un disegno ritagliato.
+      -->
+      <canvas id="gameCanvas"></canvas>
+
+      <!--
+        Il pulsante PLAY — un elemento HTML vero, non disegnato sul canvas.
+
+        Si potrebbe pensare di disegnare il pulsante direttamente sul canvas
+        con JavaScript, e tecnicamente è possibile. Ma scegliere un elemento
+        HTML <button> offre vantaggi importanti:
+
+          1. ACCESSIBILITA': i lettori di schermo (per persone ipovedenti)
+             riconoscono automaticamente un <button> come elemento interattivo.
+             Un rettangolo disegnato su canvas è invisibile a questi strumenti.
+
+          2. HOVER NATIVO: il CSS gestisce l'effetto hover (cambiamento di
+             colore al passaggio del mouse) senza scrivere codice JS.
+             Sul canvas, dovresti tracciare manualmente la posizione del mouse
+             e confrontarla con le coordinate del pulsante ogni fotogramma.
+
+          3. SEMANTICA: il browser sa che è un pulsante. Può essere
+             raggiunto con Tab da tastiera, cliccato con Invio, ecc.
+             Il canvas non offre nulla di tutto questo automaticamente.
+
+        Questo è un esempio del principio: "usa HTML per l'interfaccia,
+        canvas per il gioco".
+      -->
+      <button id="start-btn">PLAY</button>
+    </div>
+
+  </div>
+
+  <!--
+    ORDINE DI CARICAMENTO DEGLI SCRIPT — perché l'ordine è obbligatorio.
+
+    Il browser esegue gli script nell'ordine in cui li trova nel HTML,
+    dall'alto verso il basso. Ogni file JS qui usa classi o costanti
+    definite nei file precedenti.
+
+    Esempio concreto: player.js definisce la classe "Player". game.js usa
+    quella classe per creare il personaggio. Se invertissimo l'ordine e
+    caricassimo game.js prima di player.js, il browser, quando arriva alla
+    riga in game.js che dice "new Player()", cercherebbe la classe Player...
+    ma non l'avrebbe ancora letta. Il risultato sarebbe un errore:
+    "ReferenceError: Player is not defined" e il gioco non partirebbe.
+
+    La dipendenza a catena è questa:
+      1. config.js    → Definisce CONFIG (velocità, colori, costanti) e
+                        lightenHex(). TUTTO il resto ne ha bisogno.
+      2. input.js     → Definisce InputHandler (gestione tastiera/touch).
+                        Usa CONFIG. Usato da game.js.
+      3. player.js    → Definisce Player (stato personaggio: corsia, salto).
+                        Usa CONFIG. Usato da game.js.
+      4. obstacles.js → Definisce Obstacle e ObstacleManager (pool ostacoli).
+                        Usa CONFIG. Usato da game.js.
+      5. coins.js     → Definisce Coin, CoinPickup e CoinManager.
+                        Usa CONFIG. Usato da game.js.
+      6. renderer.js  → Definisce Renderer (tutto il disegno su canvas).
+                        Usa CONFIG, Player, Obstacle, Coin. Usato da game.js.
+      7. game.js      → Entry point. Crea e coordina tutto il resto.
+                        Usa TUTTO ciò che è stato definito prima.
+
+    Cambiare questo ordine rompe il gioco.
+  -->
+  <script src="js/config.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/obstacles.js"></script>
+  <script src="js/coins.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+
+
+</body>
+</html>
